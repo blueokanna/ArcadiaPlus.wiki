@@ -27,4 +27,6 @@ For AAB distribution, check `PAGE_ALIGNMENT_16K` in `bundletool dump config --bu
 
 ## Build record
 
-The arm64 release APK built on 2026-11-13 passed ELF and ZIP checks for all five native libraries: `libapp.so`, `libdartjni.so`, `libdatastore_shared_counter.so`, `libflutter.so` and `librust_lib_arcadiaplus.so`. The connected OnePlus API 37 device returned `4096`; it cannot establish 16 KB runtime compatibility. Other ABIs and AAB delivery require separate verification using the procedure above.
+The complete release APK built on 2026-11-13 passed ELF, RELRO and ZIP checks for all ten arm64-v8a and x86_64 native libraries. Each ABI includes `libapp.so`, `libdartjni.so`, `libdatastore_shared_counter.so`, `libflutter.so` and `librust_lib_arcadiaplus.so`. Android SDK `zipalign -c -P 16 4` and APK v2 signature verification also passed. The local artifact uses the Android Debug certificate; production distribution requires release signing.
+
+The connected OnePlus API 37 device returned `4096`; it cannot establish 16 KB runtime compatibility. Runtime testing on a 16 KB system and AAB delivery require separate verification using the procedure above.

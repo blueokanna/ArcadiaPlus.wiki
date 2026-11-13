@@ -27,4 +27,6 @@ adb shell getconf PAGE_SIZE
 
 ## 本次构建记录
 
-2026-11-13 构建的 arm64 release APK，五个原生库通过 ELF 与 ZIP 16 KB 检查：`libapp.so`、`libdartjni.so`、`libdatastore_shared_counter.so`、`libflutter.so`、`librust_lib_arcadiaplus.so`。连接的一加 Android API 37 设备返回 `4096`，因此该设备不能用于证明 16 KB 运行兼容性。其他 ABI 和 AAB 仍按上述流程分别验收。
+2026-11-13 完整 release APK 构建成功，arm64-v8a 和 x86_64 的十个原生库全部通过 ELF、RELRO 与 ZIP 16 KB 检查。每种 ABI 包含 `libapp.so`、`libdartjni.so`、`libdatastore_shared_counter.so`、`libflutter.so` 和 `librust_lib_arcadiaplus.so`；Android SDK 的 `zipalign -c -P 16 4` 与 APK v2 签名检查也通过。本地产物使用 Android Debug 证书，正式分发需配置发布签名。
+
+连接的一加 Android API 37 设备返回 `4096`，不能用于证明 16 KB 运行兼容性。16 KB 系统运行测试和 AAB 交付仍按上述流程分别验收。
