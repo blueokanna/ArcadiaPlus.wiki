@@ -46,24 +46,24 @@ A protocol can move to “supported” only after interoperability tests against
 
 Global mode uses the `GLOBAL` selector on the proxy page, with selections saved per profile. If absent, the app builds it from available nodes instead of selecting the first domestic/direct group. With no usable nodes, traffic is rejected. An explicitly configured `GLOBAL` preserves its members and choice, including user-configured `DIRECT`.
 
-RecurseX 0.2.6 / courierust 1.1.2 currently require the DoH/DoH3 connection IP and certificate IP identity to match; independent hostname identity overrides are unsupported. Defaults use Alibaba DoH endpoints with IP certificates. Known public hostname endpoints are converted to compatible verified endpoints of the same operator with a warning. Unknown private DoH configurations fail explicitly: use a supported IP endpoint or DoT/DoQ, never disabled certificate verification.
+RecurseX 0.2.6's DoH/DoH3 adapters require the connection IP and certificate IP identity to match; independent hostname overrides are unsupported. Updating Courierust does not change this adapter constraint. Defaults use Alibaba DoH endpoints with IP certificates. Known public hostname endpoints are converted to compatible verified endpoints of the same operator with a warning. Unknown private DoH configurations fail explicitly: use a supported IP endpoint or DoT/DoQ and keep certificate verification enabled.
 
 `rule` / `global` / `direct` are decided inside the engine: the inbounds, the TUN data path, and the Android VPN all hand their connections to one router, so switching modes never requires rebuilding the tunnel.
 
 | Platform | What a mode switch does | Notes |
 | --- | --- | --- |
 | Android | `set_android_proxy_mode` (engine runtime mode) plus the notification text | The VPN route is always `0.0.0.0/0` and the engine decides per dial; every port-53 query that enters the tunnel is answered by the netstack's fake-IP resolver |
-| Windows | `set_windows_proxy_mode` | Switching to `global` while the route table is not in global mode is retried through `enable_tun_mode_with_mode("global")`, which rebuilds the routes |
+| Windows | `set_windows_proxy_mode` | TUN capture remains active; the switch changes engine routing without rebuilding system routes |
 | Linux / macOS | `set_proxy_mode` (engine runtime mode) | Linux TUN permits global mode only; macOS has no TUN implementation, while its system proxy still supports engine routing |
 | System proxy | Independent of the mode | Points at the local mixed port; Linux checks every `gsettings` exit code, and Windows snapshots the previous proxy settings before enabling and restores them on disable |
 
-Rule sets are checked when the engine is prepared and after a profile update. While the service is running, checks also run on foreground entry and every 15 minutes. Opening a stopped dashboard does not build the engine or download rule sets. Only providers whose declared interval (one day by default) has elapsed actually make a network request, and those requests carry `If-None-Match` / `If-Modified-Since`; a 304 means the cached copy is current. A refreshed rule set lands on a content-addressed file name, which changes the config, so the running engine loads the new content on the next `reload_corduit`.
+Rule sets are checked during engine preparation and profile updates. While the service runs, expiry checks also run on foreground entry and every 15 minutes. Opening a stopped dashboard does not build the engine or download rule sets. Manual forced refresh is available. Normal checks request only expired providers and use ETag / Last-Modified conditional requests. Failed downloads preserve valid cached content; successful refreshes reload the engine. HarmonyOS currently restarts its VPN extension to apply configuration changes, interrupting existing connections. System background scheduling is not implemented.
 
 ### Proxy group semantics
 
 `proxy-groups` in a profile is a nested structure: the members of a `select` group may themselves be nodes or other groups, and the engine walks that chain one level at a time when it dials (depth is capped at 10). Two consequences matter in practice:
 
-- **Only a group that a rule refers to decides the exit.** Changing the selection of a group that no rule points at, and that no other group references, changes nothing about the traffic. A typical airport profile defines a dozen groups (streaming, Steam, Cloudflare, and so on), and most of them only serve specific rules.
+- **Only referenced groups affect routing.** Changing a group that no rule or other group references does not affect traffic. Subscription profiles often define service-specific groups for streaming, Steam or Cloudflare; each applies only to the rules that reference it.
 - **A group's default member is the first entry of its list.** Until a selection is made, the engine uses the first member the way Clash does, so “the first connection used the first node in the list” is the documented default rather than a lost selection. The app persists the selection per group and re-sends every group once the engine reports ready, and again after a profile switch.
 
 When an exit does not match expectations, check in this order: which rule matched the traffic → the group that rule names → that group's selected member → whether the member is a node or another group. After every selection the app reads the effective member back from the engine, logs `Selection mismatch`, and retries when the two disagree.
